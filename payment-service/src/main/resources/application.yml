@@ -1,0 +1,30 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: payment-service
+
+  datasource:
+    url: jdbc:postgresql://localhost:5436/ticketz_payment_db
+    username: payment_user
+    password: payment_password
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+
+  kafka:
+    bootstrap-servers: localhost:9094
+    consumer:
+      group-id: ticketZ-payment-group
+      auto-offset-reset: earliest
+      # JSON YOK, SADECE STRING VAR
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:
+      # EN KRİTİK DÜZELTME BURASI: JSONSerializer DEĞİL StringSerializer OLMALI
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer

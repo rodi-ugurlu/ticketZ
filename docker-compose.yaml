@@ -1,0 +1,246 @@
+name: ticketZ-infrastructure
+
+services:
+
+  # ==========================================
+  # 1. KEYCLOAK VERİTABANI (Auth)
+  # ==========================================
+  postgres-keycloak:
+    image: postgres:16-alpine
+    container_name: ticketZ-postgres-keycloak
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: keycloak_db
+    volumes:
+      - keycloak_data:/var/lib/postgresql/data
+    ports:
+      - "5433:5432" # Localde 5433'ten erişeceğiz
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d keycloak_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - ticketZ-net
+
+  # ==========================================
+  # 2. BOOKING SERVICE DB
+  # ==========================================
+  postgres-booking:
+    image: postgres:16-alpine
+    container_name: ticketZ-postgres-booking
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: booking_user
+      POSTGRES_PASSWORD: booking_password
+      POSTGRES_DB: ticketz_booking_db
+    ports:
+      - "5434:5432" # Localde 5434
+    volumes:
+      - booking_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U booking_user -d ticketz_booking_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - ticketZ-net
+
+  # ==========================================
+  # 3. ORDER SERVICE DB
+  # ==========================================
+  postgres-order:
+    image: postgres:16-alpine
+    container_name: ticketZ-postgres-order
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: order_user
+      POSTGRES_PASSWORD: order_password
+      POSTGRES_DB: ticketz_order_db
+    ports:
+      - "5435:5432" # Localde 5435 (ÇAKIŞMA GİDERİLDİ)
+    volumes:
+      - order_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U order_user -d ticketz_order_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - ticketZ-net
+
+  # ==========================================
+  # 4. PAYMENT SERVICE DB (YENİ)
+  # ==========================================
+  postgres-payment:
+    image: postgres:16-alpine
+    container_name: ticketZ-postgres-payment
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: payment_user
+      POSTGRES_PASSWORD: payment_password
+      POSTGRES_DB: ticketz_payment_db
+    ports:
+      - "5436:5432" # Localde 5436
+    volumes:
+      - payment_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U payment_user -d ticketz_payment_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - ticketZ-net
+
+  # ==========================================
+  # 5. MONGODB (Notification Service İçin)
+  # ==========================================
+  mongodb:
+    image: mongo:7.0
+    container_name: ticketZ-mongodb
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: password
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - ticketZ-net
+
+  # ==========================================
+  # 6. REDIS (Cache & Distributed Lock)
+  # ==========================================
+  redis:
+    image: redis:7.2-alpine
+    container_name: ticketZ-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    volumes:
+      - redis_data:/data
+    networks:
+      - ticketZ-net
+
+  redis-insight:
+    image: redis/redisinsight:latest
+    container_name: ticketZ-redis-insight
+    ports:
+      - "5540:5540"
+    networks:
+      - ticketZ-net
+
+  # ==========================================
+  # 7. KAFKA & ZK (Event Bus)
+  # ==========================================
+  kafka:
+    image: apache/kafka:3.7.0
+    container_name: ticketZ-kafka
+    restart: unless-stopped
+    ports:
+      - "9092:9092"
+      - "9094:9094"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:9094
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 10s
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    networks:
+      - ticketZ-net
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: ticketZ-kafka-ui
+    depends_on:
+      kafka:
+        condition: service_healthy
+    ports:
+      - "8090:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local-kraft
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+    networks:
+      - ticketZ-net
+
+  # ==========================================
+  # 8. KEYCLOAK (Identity)
+  # ==========================================
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: ticketZ-keycloak
+    command: start-dev
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres-keycloak:5432/keycloak_db # DİKKAT: Container ismini düzelttim
+      KC_DB_USERNAME: admin
+      KC_DB_PASSWORD: password
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+      KC_HTTP_ENABLED: "true"
+      KC_HOSTNAME_STRICT: "false"
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres-keycloak:
+        condition: service_healthy
+    networks:
+      - ticketZ-net
+
+  # ==========================================
+  # 9. MAILPIT
+  # ==========================================
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: ticketZ-mailpit
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+    networks:
+      - ticketZ-net
+
+  # APISIX ve ETCD kısımlarını şimdilik kalabalık etmesin diye kısalttım,
+  # aynı şekilde durabilir veya yukarıdaki config'den aynen alabilirsin.
+
+volumes:
+  keycloak_data:
+  booking_data:  # ✅ AYRI
+  order_data:    # ✅ AYRI
+  payment_data:  # ✅ AYRI
+  redis_data:
+  kafka_data:
+  mongo_data:
+  # apisix ve etcd volumeleri...
+
+networks:
+  ticketZ-net:
+    driver: bridge

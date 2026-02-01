@@ -1,0 +1,29 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    name: notification-service
+
+  # MongoDB Bağlantısı (Docker Compose'daki isim/port)
+  # Mailpit Ayarları (SMTP)
+  mail:
+    host: localhost
+    port: 1025 # Mailpit SMTP Portu
+    properties:
+      mail:
+        smtp:
+          auth: false
+          starttls:
+            enable: false
+
+  # Kafka (String Serializer Modu)
+  kafka:
+    bootstrap-servers: localhost:9094
+    consumer:
+      group-id: ticketZ-notification-group
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+  mongodb:
+    uri: mongodb://admin:password@localhost:27017/ticketz_notification_db?authSource=admin
