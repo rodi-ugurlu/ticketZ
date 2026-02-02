@@ -5,11 +5,15 @@ spring:
   application:
     name: notification-service
 
-  # MongoDB Bağlantısı (Docker Compose'daki isim/port)
-  # Mailpit Ayarları (SMTP)
+  # MongoDB Bağlantısı (authentication yok - local dev)
+  data:
+    mongodb:
+      uri: mongodb://localhost:27017/ticketz_notification_db
+
+  # Mailpit SMTP Ayarları
   mail:
     host: localhost
-    port: 1025 # Mailpit SMTP Portu
+    port: 1025
     properties:
       mail:
         smtp:
@@ -17,13 +21,13 @@ spring:
           starttls:
             enable: false
 
-  # Kafka (String Serializer Modu)
+  # Kafka (Best Practice: JsonDeserializer)
   kafka:
     bootstrap-servers: localhost:9094
     consumer:
       group-id: ticketZ-notification-group
       auto-offset-reset: earliest
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-  mongodb:
-    uri: mongodb://admin:password@localhost:27017/ticketz_notification_db?authSource=admin
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: com.rodiugurlu.*

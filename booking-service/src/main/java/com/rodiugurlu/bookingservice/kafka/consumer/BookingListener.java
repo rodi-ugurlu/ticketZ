@@ -1,8 +1,6 @@
-package com.rodiugurlu.bookingservice.kafka.consumer; // Paket ismine dikkat
+package com.rodiugurlu.bookingservice.kafka.consumer;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.rodiugurlu.bookingservice.dto.request.event.PaymentFailedEvent;
+import com.rodiugurlu.common.event.PaymentFailedEvent;
 import com.rodiugurlu.bookingservice.entity.Seat;
 import com.rodiugurlu.bookingservice.enums.SeatStatus;
 import com.rodiugurlu.bookingservice.repository.SeatRepository;
@@ -20,35 +18,24 @@ public class BookingListener {
 
     private final SeatRepository seatRepository;
     private final RedissonClient redissonClient;
-    private final ObjectMapper objectMapper; // Config'den inject edilecek
 
-    // 🔥 DÜZELTME: Parametre artık (PaymentFailedEvent event) DEĞİL, (String message) OLACAK 🔥
-    @KafkaListener(topics = "payment-failed", groupId = "ticketZ-booking-group")
-    public void handlePaymentFailed(String message) {
-        log.warn("Ödeme başarısız eventi alındı (HAM JSON): {}", message);
+    @KafkaListener(topics = "payment-failed", groupId = "ticketZ-booking-group", containerFactory = "paymentFailedKafkaListenerContainerFactory")
+    public void handlePaymentFailed(PaymentFailedEvent event) {
+        log.warn("Ödeme başarısız eventi alındı: orderId={}, seatNumber={}",
+                event.getOrderId(), event.getSeatNumber());
 
-        try {
-            // 1. Manuel Dönüşüm: String -> Java Object
-            PaymentFailedEvent event = objectMapper.readValue(message, PaymentFailedEvent.class);
+        Seat seat = seatRepository.findBySeatNumber(event.getSeatNumber())
+                .orElseThrow(() -> new RuntimeException("Koltuk bulunamadı"));
 
-            Seat seat = seatRepository.findBySeatNumber(event.getSeatNumber())
-                    .orElseThrow(() -> new RuntimeException("Koltuk bulunamadı"));
+        seat.setSeatStatus(SeatStatus.AVAILABLE);
+        seatRepository.save(seat);
 
-            // 2. Koltuğu Boşa Çıkar
-            seat.setSeatStatus(SeatStatus.AVAILABLE);
-            seatRepository.save(seat);
-
-            // 3. Redis Kilidini Temizle (Varsa)
-            String lockKey = "seatLock:" + event.getSeatNumber();
-            RLock lock = redissonClient.getLock(lockKey);
-            if(lock.isLocked()) {
-                lock.forceUnlock();
-            }
-
-            log.info("ROLLBACK BAŞARILI: Koltuk {} tekrar AVAILABLE yapıldı.", event.getSeatNumber());
-
-        } catch (JsonProcessingException e) {
-            log.error("JSON Çevirme Hatası Booking: {}", message, e);
+        String lockKey = "seatLock:" + event.getSeatNumber();
+        RLock lock = redissonClient.getLock(lockKey);
+        if (lock.isLocked()) {
+            lock.forceUnlock();
         }
+
+        log.info("ROLLBACK BAŞARILI: Koltuk {} tekrar AVAILABLE yapıldı.", event.getSeatNumber());
     }
 }

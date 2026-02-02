@@ -1,8 +1,7 @@
 package com.rodiugurlu.paymentservice.entity;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
+
+import com.rodiugurlu.paymentservice.enums.PaymentStatus;
+import jakarta.persistence.*;
 import lombok.*;
 
 import java.math.BigDecimal;
@@ -22,7 +21,8 @@ public class Payment {
     private Long orderId;
     private BigDecimal amount;
 
-    private String status;
+    @Enumerated(EnumType.STRING)
+    private PaymentStatus status;
 
     private LocalDateTime paymentDate;
 }

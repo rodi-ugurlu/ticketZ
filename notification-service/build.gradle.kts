@@ -20,6 +20,7 @@ repositories {
 
 dependencies {
 
+    implementation(project(":common-events"))
     // Spring Boot Web
     implementation("org.springframework.boot:spring-boot-starter-web")
 

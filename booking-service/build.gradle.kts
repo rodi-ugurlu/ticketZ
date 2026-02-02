@@ -25,6 +25,7 @@ repositories {
 }
 
 dependencies {
+    implementation(project(":common-events"))
     implementation("org.springframework.boot:spring-boot-starter-data-redis:4.0.2")
     implementation("org.redisson:redisson-spring-boot-starter:4.1.0")
     implementation("org.mapstruct:mapstruct:1.6.3")

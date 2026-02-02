@@ -21,10 +21,12 @@ spring:
     consumer:
       group-id: ticketZ-order-group
       auto-offset-reset: earliest
-      # DİKKAT: Burası Deserializer olmalı (Okuyucu)
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: com.rodiugurlu.*
     producer:
-      # Producer (Gönderici)
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
-      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        spring.json.add.type.headers: true

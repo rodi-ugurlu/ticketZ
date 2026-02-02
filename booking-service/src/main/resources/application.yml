@@ -26,10 +26,12 @@ spring:
     consumer:
       group-id: ticketZ-booking-group
       auto-offset-reset: earliest
-      # Consumer ARTIK STRING OKUYACAK (Kod içinde ObjectMapper ile çevireceksin)
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: com.rodiugurlu.*
     producer:
-      # Producer ZATEN STRING ATIYOR (Kod içinde String'e çevirdin)
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
-      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        spring.json.add.type.headers: true

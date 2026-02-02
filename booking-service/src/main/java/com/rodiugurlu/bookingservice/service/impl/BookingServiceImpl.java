@@ -1,8 +1,6 @@
 package com.rodiugurlu.bookingservice.service.impl;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.rodiugurlu.bookingservice.dto.request.event.BookingCreatedEvent; // Importuna dikkat et
+import com.rodiugurlu.common.event.BookingCreatedEvent;
 import com.rodiugurlu.bookingservice.dto.request.response.DtoSeat;
 import com.rodiugurlu.bookingservice.entity.Seat;
 import com.rodiugurlu.bookingservice.enums.SeatStatus;
@@ -27,8 +25,7 @@ public class BookingServiceImpl implements IBookingService {
     private final SeatRepository seatRepository;
     private final RedissonClient redissonClient;
     private final BookingMapper bookingMapper;
-    private final KafkaTemplate<String, String> kafkaTemplate; // <String, String> yaptık
-    private final ObjectMapper objectMapper; // Config'den gelen ObjectMapper
+    private final KafkaTemplate<String, Object> kafkaTemplate;
 
     public String createBooking(String seatNumber, Long userId) {
 
@@ -49,28 +46,12 @@ public class BookingServiceImpl implements IBookingService {
                 return "Üzgünüz, koltuk az önce başkası tarafından kapıldı.";
             }
 
-            // 1. DB İşlemi
             seat.setSeatStatus(SeatStatus.LOCKED);
             seatRepository.save(seat);
 
-            // 2. KAFKA İşlemi (Manuel Serialization)
-            try {
-                // Event nesnesini oluştur
-                BookingCreatedEvent event = new BookingCreatedEvent(seatNumber, userId);
-
-                // 🔥 KRİTİK DÜZELTME: Nesneyi JSON String'e çevir 🔥
-                String eventAsJson = objectMapper.writeValueAsString(event);
-
-                // Kafka'ya String olarak gönder
-                kafkaTemplate.send("booking-created", eventAsJson);
-
-                log.info("Kafka Event JSON olarak gönderildi: {}", eventAsJson);
-
-            } catch (JsonProcessingException e) {
-                // Eğer JSON'a çeviremezsek (çok düşük ihtimal) en azından loglayalım ve işlemi geri alalım
-                log.error("Event JSON'a çevrilemedi!", e);
-                throw new RuntimeException("Sistem hatası: Event oluşturulamadı.");
-            }
+            BookingCreatedEvent event = new BookingCreatedEvent(seatNumber, userId);
+            kafkaTemplate.send("booking-created", event);
+            log.info("BookingCreatedEvent Kafka'ya gönderildi: seatNumber={}, userId={}", seatNumber, userId);
 
             return "Koltuk sizin için ayrıldı! Ödeme adımına geçiliyor...";
 
