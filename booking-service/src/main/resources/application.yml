@@ -35,3 +35,16 @@ spring:
       value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
       properties:
         spring.json.add.type.headers: true
+
+# Actuator & Prometheus ayarları
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics  # Hangi endpoint'ler açık olsun
+  endpoint:
+    health:
+      show-details: always
+  metrics:
+    tags:
+      application: ${spring.application.name}  # Metriklere servis adını ekle

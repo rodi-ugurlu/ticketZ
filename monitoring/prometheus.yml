@@ -1,0 +1,53 @@
+# Prometheus Konfigürasyonu
+# Bu dosya Prometheus'a hangi servisleri izleyeceğini söyler
+
+# Global ayarlar - tüm job'lar için geçerli
+global:
+  scrape_interval: 15s      # Her 15 saniyede bir metrikleri topla
+  evaluation_interval: 15s  # Kuralları her 15 saniyede bir değerlendir
+
+# Hangi hedefleri (targets) izleyeceğiz?
+scrape_configs:
+
+  # 1. Prometheus'un kendisini de izliyoruz (best practice)
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+        labels:
+          app: 'prometheus'
+
+  # 2. Booking Service - port 8084
+  - job_name: 'booking-service'
+    metrics_path: '/actuator/prometheus'  # Spring Boot Actuator endpoint'i
+    static_configs:
+      - targets: ['host.docker.internal:8084']  # Docker'dan host'a erişim
+        labels:
+          app: 'booking-service'
+          environment: 'development'
+
+  # 3. Order Service - port 8081
+  - job_name: 'order-service'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['host.docker.internal:8081']
+        labels:
+          app: 'order-service'
+          environment: 'development'
+
+  # 4. Payment Service - port 8082
+  - job_name: 'payment-service'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['host.docker.internal:8082']
+        labels:
+          app: 'payment-service'
+          environment: 'development'
+
+  # 5. Notification Service - port 8083
+  - job_name: 'notification-service'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['host.docker.internal:8083']
+        labels:
+          app: 'notification-service'
+          environment: 'development'

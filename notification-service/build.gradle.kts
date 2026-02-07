@@ -36,6 +36,10 @@ dependencies {
     // Jackson (JSON)
     implementation("com.fasterxml.jackson.core:jackson-databind")
 
+    // Prometheus Monitoring için gerekli
+    implementation("org.springframework.boot:spring-boot-starter-actuator")
+    runtimeOnly("io.micrometer:micrometer-registry-prometheus")
+
     // Lombok
     compileOnly("org.projectlombok:lombok")
     annotationProcessor("org.projectlombok:lombok")

@@ -30,8 +30,8 @@ public class KafkaConsumerConfig {
         props.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
         props.put(ConsumerConfig.GROUP_ID_CONFIG, groupId);
 
-        JsonDeserializer<BookingCreatedEvent> deserializer = new JsonDeserializer<>(BookingCreatedEvent.class);
-        deserializer.addTrustedPackages("com.rodiugurlu.*");
+        JsonDeserializer<BookingCreatedEvent> deserializer = new JsonDeserializer<>(BookingCreatedEvent.class, false)
+            .trustedPackages("com.rodiugurlu.*");
 
         return new DefaultKafkaConsumerFactory<>(props, new StringDeserializer(), deserializer);
     }
@@ -49,8 +49,8 @@ public class KafkaConsumerConfig {
         props.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
         props.put(ConsumerConfig.GROUP_ID_CONFIG, groupId);
 
-        JsonDeserializer<PaymentFailedEvent> deserializer = new JsonDeserializer<>(PaymentFailedEvent.class);
-        deserializer.addTrustedPackages("com.rodiugurlu.*");
+        JsonDeserializer<PaymentFailedEvent> deserializer = new JsonDeserializer<>(PaymentFailedEvent.class, false)
+            .trustedPackages("com.rodiugurlu.*");
 
         return new DefaultKafkaConsumerFactory<>(props, new StringDeserializer(), deserializer);
     }
